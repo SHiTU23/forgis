@@ -110,6 +110,21 @@ def test_assembled_layout():
             assert dist > 2 * gb.GEAR_TIP_RADIUS  # planets do not touch each other
 
 
+def test_insertion_heights():
+    cz = gb.CARRIER_POS[2]
+    # Start hovering above the seated planets, finish on the carrier plate.
+    assert cz + gb.PLANET_SEAT_Z + gb.GEAR_THICKNESS < gb.SUN_INSERTION_START_Z
+    assert math.isclose(gb.SUN_INSERTED_Z, cz + gb.CARRIER_PLATE_TOP_Z)
+    travel = gb.SUN_INSERTION_START_Z - gb.SUN_INSERTED_Z
+    assert math.isclose(travel, 21.5 * gb.MM, abs_tol=1e-9)
+    # Fully inserted, the sun's teeth overlap the planets' over (almost) the whole face width.
+    engaged = min(gb.SUN_INSERTED_Z + gb.GEAR_THICKNESS, cz + gb.PLANET_TOP_Z) - max(
+        gb.SUN_INSERTED_Z, cz + gb.PLANET_SEAT_Z
+    )
+    assert engaged >= 15.5 * gb.MM
+    assert (gb.CARRIER_POS[0], gb.CARRIER_POS[1]) == gb.SUN_INSERTION_XY
+
+
 def test_quaternion_is_xyzw_unit():
     q = gb.yaw_to_quat_xyzw(math.pi / 2)
     assert math.isclose(sum(c * c for c in q), 1.0)

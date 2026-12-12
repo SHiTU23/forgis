@@ -147,6 +147,23 @@ PLANET_GEAR_POSES: tuple[tuple[tuple[float, float, float], float], ...] = tuple(
 """Assembled ``(position, yaw_deg)`` of each planet gear in the per-environment frame."""
 
 # ---------------------------------------------------------------------------
+# Sun gear insertion (heights of the sun gear's bottom face in the per-environment frame)
+# ---------------------------------------------------------------------------
+
+PLANET_TOP_Z: float = PLANET_SEAT_Z + GEAR_THICKNESS
+"""Top face of the seated planet gears, in the carrier frame (22.5 mm)."""
+INSERTION_START_CLEARANCE: float = 5.0 * MM
+"""Gap between the sun gear's bottom face and the planet tops at the start of an insertion episode."""
+SUN_INSERTED_Z: float = CARRIER_POS[2] + CARRIER_PLATE_TOP_Z
+"""Sun gear fully inserted: its bottom face rests on the carrier plate."""
+SUN_INSERTION_START_Z: float = CARRIER_POS[2] + PLANET_TOP_Z + INSERTION_START_CLEARANCE
+"""Sun gear start height: hovering just above the planets, centered on the carrier."""
+SUN_INSERTION_XY: tuple[float, float] = (SUN_GEAR_POS[0], SUN_GEAR_POS[1])
+"""Insertion axis (carrier center) in the per-environment frame."""
+SUN_ALIGNED_YAW_DEG: float = SUN_GEAR_YAW_DEG
+"""A sun yaw at which its teeth mesh with the planets in their assembled poses (periodic in the tooth pitch)."""
+
+# ---------------------------------------------------------------------------
 # STL reading and USDA writing (pure Python)
 # ---------------------------------------------------------------------------
 
@@ -359,18 +376,34 @@ def build_carrier_cfg():
     )
 
 
-def build_sun_gear_cfg():
-    """Dynamic sun gear, centered on the carrier."""
+def build_sun_gear_cfg(
+    *,
+    kinematic: bool = False,
+    contact_sensors: bool = False,
+    pos: tuple[float, float, float] = SUN_GEAR_POS,
+    yaw_deg: float = SUN_GEAR_YAW_DEG,
+):
+    """Sun gear, centered on the carrier.
+
+    Args:
+        kinematic: Make the gear a kinematic body whose pose is set by code (an end effector held by a stiff
+            robot) instead of a dynamic body.
+        contact_sensors: Enable PhysX contact reporting so a ``ContactSensorCfg`` can be attached to the gear.
+        pos: Initial position in the per-environment frame (gear bottom face center).
+        yaw_deg: Initial yaw about +Z.
+    """
     import isaaclab.sim as sim_utils
     from isaaclab.assets import RigidObjectCfg
 
     ensure_gearbox_usd()
     return RigidObjectCfg(
         prim_path="{ENV_REGEX_NS}/SunGear",
-        spawn=sim_utils.UsdFileCfg(usd_path=str(SUN_GEAR_PART.usd_path)),
-        init_state=RigidObjectCfg.InitialStateCfg(
-            pos=SUN_GEAR_POS, rot=yaw_to_quat_xyzw(math.radians(SUN_GEAR_YAW_DEG))
+        spawn=sim_utils.UsdFileCfg(
+            usd_path=str(SUN_GEAR_PART.usd_path),
+            rigid_props=sim_utils.UsdPhysicsRigidBodyCfg(kinematic_enabled=True) if kinematic else None,
+            activate_contact_sensors=contact_sensors,
         ),
+        init_state=RigidObjectCfg.InitialStateCfg(pos=pos, rot=yaw_to_quat_xyzw(math.radians(yaw_deg))),
     )
 
 

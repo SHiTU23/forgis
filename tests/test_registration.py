@@ -23,6 +23,13 @@ def test_task_registrations():
             "env_cfg_entry_point": "forgis.tasks.gear_rotation.config.ur12e.env_cfg:GearRotationEnvCfg",
             "default_agent": "rsl_rl",
         },
+        "Forgis-Sun-Gear-Insertion": {
+            "entry_point": "isaaclab.envs:ManagerBasedRLEnv",
+            "env_cfg_entry_point": (
+                "forgis.tasks.gear_rotation.config.sun_gear_insertion.env_cfg:SunGearInsertionEnvCfg"
+            ),
+            "default_agent": "rsl_rl",
+        },
     }
 
     for task_id, expected_values in expected.items():

@@ -6,6 +6,12 @@ The registered tasks are:
 - `Forgis-Balance-Sun-Gear`
 - `Forgis-Gear-Rotation`: the UR12e cell with the 130 mm planetary gearbox assembled on the plateau
   (static carrier plate, dynamic sun gear and four planet gears phased to mesh).
+- `Forgis-Sun-Gear-Insertion`: insert the sun gear between the four seated planet gears. The policy controls only
+  the end-effector yaw rate (1-D action); a scripted force-limited descent pushes the gear down. It observes the
+  contact force/torque (as a wrist F/T sensor would), the insertion depth and its yaw travel. Success is the gear
+  reaching the carrier plate. The sun gear is modeled as a kinematic body rigidly held by the end effector, so
+  the arm itself is not simulated in this task. Trains with PPO: `uv run isaaclab train --rl_library rsl_rl
+  --task Forgis-Sun-Gear-Insertion physics=isaacsim_physx`.
 
 ## Gearbox CAD assets
 
