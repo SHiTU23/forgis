@@ -76,21 +76,21 @@ override-dependencies = [
 ]
 
 [tool.uv.sources]
-"isaaclab" = { path = "../../isaaclab/source/isaaclab", editable = true }
-"isaaclab-assets" = { path = "../../isaaclab/source/isaaclab_assets", editable = true }
-"isaaclab-contrib" = { path = "../../isaaclab/source/isaaclab_contrib", editable = true }
-"isaaclab-dev" = { path = "../../isaaclab", editable = true }
-"isaaclab-experimental" = { path = "../../isaaclab/source/isaaclab_experimental", editable = true }
-"isaaclab-mimic" = { path = "../../isaaclab/source/isaaclab_mimic", editable = true }
-"isaaclab-newton" = { path = "../../isaaclab/source/isaaclab_newton", editable = true }
-"isaaclab-ov" = { path = "../../isaaclab/source/isaaclab_ov", editable = true }
-"isaaclab-physx" = { path = "../../isaaclab/source/isaaclab_physx", editable = true }
-"isaaclab-ppisp" = { path = "../../isaaclab/source/isaaclab_ppisp", editable = true }
-"isaaclab-rl" = { path = "../../isaaclab/source/isaaclab_rl", editable = true }
-"isaaclab-tasks" = { path = "../../isaaclab/source/isaaclab_tasks", editable = true }
-"isaaclab-tasks-experimental" = { path = "../../isaaclab/source/isaaclab_tasks_experimental", editable = true }
-"isaaclab-teleop" = { path = "../../isaaclab/source/isaaclab_teleop", editable = true }
-"isaaclab-visualizers" = { path = "../../isaaclab/source/isaaclab_visualizers", editable = true }
+"isaaclab" = { path = "../isaaclab/source/isaaclab", editable = true }
+"isaaclab-assets" = { path = "../isaaclab/source/isaaclab_assets", editable = true }
+"isaaclab-contrib" = { path = "../isaaclab/source/isaaclab_contrib", editable = true }
+"isaaclab-dev" = { path = "../isaaclab", editable = true }
+"isaaclab-experimental" = { path = "../isaaclab/source/isaaclab_experimental", editable = true }
+"isaaclab-mimic" = { path = "../isaaclab/source/isaaclab_mimic", editable = true }
+"isaaclab-newton" = { path = "../isaaclab/source/isaaclab_newton", editable = true }
+"isaaclab-ov" = { path = "../isaaclab/source/isaaclab_ov", editable = true }
+"isaaclab-physx" = { path = "../isaaclab/source/isaaclab_physx", editable = true }
+"isaaclab-ppisp" = { path = "../isaaclab/source/isaaclab_ppisp", editable = true }
+"isaaclab-rl" = { path = "../isaaclab/source/isaaclab_rl", editable = true }
+"isaaclab-tasks" = { path = "../isaaclab/source/isaaclab_tasks", editable = true }
+"isaaclab-tasks-experimental" = { path = "../isaaclab/source/isaaclab_tasks_experimental", editable = true }
+"isaaclab-teleop" = { path = "../isaaclab/source/isaaclab_teleop", editable = true }
+"isaaclab-visualizers" = { path = "../isaaclab/source/isaaclab_visualizers", editable = true }
 "omniverseclient" = { index = "pypi-public" }
 "ovphysx" = { index = "pypi-public" }
 "ovrtx" = { index = "pypi-public" }

@@ -64,7 +64,7 @@ class SunGearInsertionSceneCfg(BalanceSceneCfg):
     # Contact forces on the sun gear; the filter gives per-planet forces (used to estimate the axis torque).
     sun_gear_contact = ContactSensorCfg(
         prim_path="{ENV_REGEX_NS}/SunGear",
-        filter_prim_paths_expr=["{ENV_REGEX_NS}/PlanetGear.*"],
+        filter_prim_paths_expr=[f"{{ENV_REGEX_NS}}/PlanetGear{i}" for i in range(4)],
         history_length=0,
     )
 
