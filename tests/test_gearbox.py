@@ -1,0 +1,147 @@
+# Copyright (c) 2022-2026, The Isaac Lab Project Developers (https://github.com/isaac-sim/IsaacLab/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: BSD-3-Clause
+
+"""Offline unit tests for the gearbox geometry, layout, and STL -> USDA conversion (no Isaac Sim needed)."""
+
+from __future__ import annotations
+
+import math
+import pathlib
+import struct
+import sys
+
+import pytest
+
+_SRC_DIR = pathlib.Path(__file__).resolve().parents[1] / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
+
+from forgis.assets import gearbox as gb  # noqa: E402
+from forgis.assets.ur12e_cell import PLATEAU_POS, PLATEAU_SIZE, PLATEAU_TOP_Z  # noqa: E402
+
+pytestmark = pytest.mark.unit
+
+_TETRA = [
+    ((0, 0, 0), (1, 0, 0), (0, 1, 0)),
+    ((0, 0, 0), (0, 1, 0), (0, 0, 1)),
+    ((0, 0, 0), (0, 0, 1), (1, 0, 0)),
+    ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
+]
+
+
+def _write_ascii_stl(path: pathlib.Path) -> None:
+    lines = ["solid t"]
+    for tri in _TETRA:
+        lines += ["facet normal 0 0 0", "outer loop"]
+        lines += [f"vertex {x} {y} {z}" for x, y, z in tri]
+        lines += ["endloop", "endfacet"]
+    lines.append("endsolid t")
+    path.write_text("\n".join(lines))
+
+
+def _write_binary_stl(path: pathlib.Path) -> None:
+    data = b"\0" * 80 + struct.pack("<I", len(_TETRA))
+    for tri in _TETRA:
+        data += struct.pack("<12fH", 0, 0, 0, *(c for v in tri for c in v), 0)
+    path.write_bytes(data)
+
+
+@pytest.mark.parametrize("writer", [_write_ascii_stl, _write_binary_stl])
+def test_read_stl_merges_vertices_and_scales(tmp_path, writer):
+    stl = tmp_path / "t.stl"
+    writer(stl)
+    mesh = gb.read_stl(stl, scale=1e-3)
+    assert len(mesh.points) == 4
+    assert len(mesh.triangles) == 4
+    assert mesh.bounds() == ((0.0, 0.0, 0.0), (1e-3, 1e-3, 1e-3))
+
+
+def test_mesh_to_usda_schemas(tmp_path):
+    stl = tmp_path / "t.stl"
+    _write_ascii_stl(stl)
+    mesh = gb.read_stl(stl)
+    gear = gb.mesh_to_usda(
+        mesh, "Gear", rigid_body=True, density=1000.0, approximation="sdf", color=(1, 0, 0), sdf_resolution=64
+    )
+    assert gear.startswith("#usda 1.0")
+    assert 'defaultPrim = "Gear"' in gear
+    assert "PhysicsRigidBodyAPI" in gear and "PhysicsMassAPI" in gear
+    assert "PhysxSDFMeshCollisionAPI" in gear and "sdfResolution = 64" in gear
+    assert "faceVertexCounts = [3, 3, 3, 3]" in gear
+
+    static = gb.mesh_to_usda(mesh, "Plate", rigid_body=False, density=None, approximation="none", color=(0, 0, 1))
+    assert "PhysicsRigidBodyAPI" not in static and "PhysicsMassAPI" not in static
+    assert 'physics:approximation = "none"' in static
+
+
+@pytest.mark.parametrize("orbit_deg", gb.PLANET_ANGLES_DEG)
+def test_planet_yaw_meshes_with_sun(orbit_deg):
+    pitch = gb.GEAR_TOOTH_PITCH_DEG
+    yaw = gb.meshing_planet_yaw_deg(orbit_deg)
+    sun_phase = (orbit_deg - gb.GEAR_TOOTH_PHASE_DEG - gb.SUN_GEAR_YAW_DEG) % pitch
+    planet_phase = (orbit_deg + 180.0 - gb.GEAR_TOOTH_PHASE_DEG - yaw) % pitch
+    assert math.isclose((sun_phase + planet_phase) % pitch, 0.5 * pitch, abs_tol=1e-9)
+    assert 0.0 <= yaw < pitch
+
+
+def test_gear_geometry_is_consistent():
+    assert math.isclose(gb.GEAR_PITCH_RADIUS * 2, gb.PLANET_ORBIT_RADIUS, abs_tol=1e-9)
+    assert gb.GEAR_BORE_RADIUS > gb.CARRIER_POST_RADIUS
+
+
+def test_assembled_layout():
+    cx, cy, cz = gb.CARRIER_POS
+    assert math.isclose(cz, PLATEAU_TOP_Z)
+    half = 0.5 * gb.CARRIER_SIZE[0]
+    assert PLATEAU_POS[0] - 0.5 * PLATEAU_SIZE[0] <= cx - half and cx + half <= PLATEAU_POS[0] + 0.5 * PLATEAU_SIZE[0]
+    assert PLATEAU_POS[1] - 0.5 * PLATEAU_SIZE[1] <= cy - half and cy + half <= PLATEAU_POS[1] + 0.5 * PLATEAU_SIZE[1]
+
+    assert gb.SUN_GEAR_POS[2] > cz + gb.CARRIER_PLATE_TOP_Z
+    centers = [pos for pos, _ in gb.PLANET_GEAR_POSES]
+    for x, y, z in centers:
+        assert math.isclose(math.hypot(x - cx, y - cy), gb.PLANET_ORBIT_RADIUS, abs_tol=1e-9)
+        assert math.hypot(x - cx, y - cy) + gb.GEAR_TIP_RADIUS < half  # stays on the carrier
+        assert z > cz + gb.PLANET_SEAT_Z
+    for i in range(len(centers)):
+        for j in range(i + 1, len(centers)):
+            dist = math.dist(centers[i][:2], centers[j][:2])
+            assert dist > 2 * gb.GEAR_TIP_RADIUS  # planets do not touch each other
+
+
+def test_quaternion_is_xyzw_unit():
+    q = gb.yaw_to_quat_xyzw(math.pi / 2)
+    assert math.isclose(sum(c * c for c in q), 1.0)
+    assert q[0] == 0.0 and q[1] == 0.0 and math.isclose(q[3], math.cos(math.pi / 4))
+
+
+@pytest.mark.skipif(not gb.CARRIER_PART.stl_path.is_file(), reason="cad_files not available")
+def test_cad_files_match_measured_geometry_and_convert(tmp_path, monkeypatch):
+    lo, hi = gb.read_stl(gb.CARRIER_PART.stl_path, scale=gb.MM).bounds()
+    for k in range(3):
+        assert math.isclose(hi[k] - lo[k], gb.CARRIER_SIZE[k], abs_tol=1e-4)
+
+    lo, hi = gb.read_stl(gb.SUN_GEAR_PART.stl_path, scale=gb.MM).bounds()
+    assert math.isclose(hi[0], gb.GEAR_TIP_RADIUS, abs_tol=1e-4)
+    assert math.isclose(hi[2] - lo[2], gb.GEAR_THICKNESS, abs_tol=1e-4)
+
+    monkeypatch.setattr(gb, "GEARBOX_USD_DIR", tmp_path)
+    paths = gb.ensure_gearbox_usd()
+    assert set(paths) == {"Carrier", "SunGear", "PlanetGear"}
+    for p in paths.values():
+        text = pathlib.Path(p).read_text()
+        assert gb.CONVERTER_VERSION in text[:512]
+    assert all(gb._is_up_to_date(part) for part in gb.GEARBOX_PARTS)
+
+    # Parse with OpenUSD when available (it is inside the Isaac Lab environment).
+    try:
+        from pxr import Usd, UsdPhysics
+    except ImportError:
+        return
+    for name, p in paths.items():
+        stage = Usd.Stage.Open(p)
+        root = stage.GetDefaultPrim()
+        assert root.GetName() == name
+        assert root.HasAPI(UsdPhysics.RigidBodyAPI) == (name != "Carrier")
+        assert root.GetChild("mesh").HasAPI(UsdPhysics.CollisionAPI)

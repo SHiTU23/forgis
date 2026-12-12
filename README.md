@@ -4,6 +4,21 @@ An installable downstream Isaac Lab task package with a standard uv `src` layout
 
 The registered tasks are:
 - `Forgis-Balance-Sun-Gear`
+- `Forgis-Gear-Rotation`: the UR12e cell with the 130 mm planetary gearbox assembled on the plateau
+  (static carrier plate, dynamic sun gear and four planet gears phased to mesh).
+
+## Gearbox CAD assets
+
+The gearbox STL files live in `cad_files/` (millimeters). `forgis.assets.gearbox` converts them on first use into
+USD files under `src/forgis/assets/data/gearbox/` (meters, with rigid body, collision and mass schemas). These files
+are git-ignored and regenerated automatically when an STL changes. To regenerate them by hand:
+
+```bash
+uv run python -c "from forgis.assets.gearbox import ensure_gearbox_usd; ensure_gearbox_usd(force=True)"
+```
+
+Measured part geometry, physics settings (density, collision approximation) and the layout on the plateau are
+defined at the top of `src/forgis/assets/gearbox.py`.
 
 ## Implement the Task
 

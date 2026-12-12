@@ -12,6 +12,9 @@ outputs/
 videos/
 wandb/
 
+# USD files generated on demand from cad_files/*.stl (see forgis/assets/gearbox.py)
+src/forgis/assets/data/gearbox/
+
 .vscode/settings.json
 .vscode/launch.json
 pyrightconfig.json

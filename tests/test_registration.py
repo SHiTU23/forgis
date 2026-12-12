@@ -18,6 +18,11 @@ def test_task_registrations():
             "env_cfg_entry_point": "forgis.tasks.balance.config.sun_gear.env_cfg:BalanceEnvCfg",
             "default_agent": "rsl_rl",
         },
+        "Forgis-Gear-Rotation": {
+            "entry_point": "isaaclab.envs:ManagerBasedRLEnv",
+            "env_cfg_entry_point": "forgis.tasks.gear_rotation.config.ur12e.env_cfg:GearRotationEnvCfg",
+            "default_agent": "rsl_rl",
+        },
     }
 
     for task_id, expected_values in expected.items():
