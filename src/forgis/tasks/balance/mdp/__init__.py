@@ -3,8 +3,6 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""This sub-module contains the functions that are specific to the environment."""
+"""MDP terms for the Forgis UR12e + Robotiq 2F-140 environment."""
 
-from isaaclab.utils.module import lazy_export
-
-lazy_export()
+from isaaclab.envs.mdp import *  # noqa: F401, F403
