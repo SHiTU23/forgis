@@ -3,10 +3,10 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Observation, reward and termination terms for sun gear insertion.
+"""Observation, reward and termination terms for gear insertion (sun or ring gear).
 
-All terms read the state kept by :class:`~.actions.SunGearInsertionAction` (registered under ``action_name``)
-and the contact sensor on the sun gear.
+All terms read the state kept by :class:`~.actions.GearInsertionAction` (registered under ``action_name``)
+and the contact sensor on the held gear.
 """
 
 from __future__ import annotations
@@ -18,18 +18,20 @@ import torch
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedEnv, ManagerBasedRLEnv
 
-    from .actions import SunGearInsertionAction
+    from .actions import GearInsertionAction
 
 
-def _term(env: ManagerBasedEnv, action_name: str) -> SunGearInsertionAction:
+def _term(env: ManagerBasedEnv, action_name: str) -> GearInsertionAction:
     return env.action_manager.get_term(action_name)  # type: ignore[return-value]
 
 
-def _wrench(env: ManagerBasedEnv, action_name: str, planet_names: tuple[str, ...]) -> torch.Tensor:
+def _wrench(env: ManagerBasedEnv, action_name: str, planet_names: tuple[str, ...], lever_ratio: float) -> torch.Tensor:
     """Force on the gear [N] and torque about the insertion axis [N m], as a wrist F/T sensor would see them.
 
     The torque is estimated from the per-planet contact forces of the sensor's filtered force matrix, applied at
-    the pitch point between the sun and each planet. Returns ``(N, 4)``: ``Fx, Fy, Fz, Tz``.
+    the pitch point between the held gear and each planet: ``center + lever_ratio * (planet - center)``.
+    Use ``0.5`` for the sun gear (pitch radius 19 of 38 mm) and ``1.5`` for the ring gear (57 of 38 mm).
+    Returns ``(N, 4)``: ``Fx, Fy, Fz, Tz``.
     """
     term = _term(env, action_name)
     force = term.contact_force_w()
@@ -37,10 +39,10 @@ def _wrench(env: ManagerBasedEnv, action_name: str, planet_names: tuple[str, ...
     matrix = term._sensor.data.force_matrix_w
     if matrix is not None and planet_names:
         per_planet = matrix.torch[:, 0, :, :]  # (N, num_filters, 3), filters ordered PlanetGear0..3
-        sun_pos = term._asset.data.root_pos_w.torch
+        gear_pos = term._asset.data.root_pos_w.torch
         for i, name in enumerate(planet_names[: per_planet.shape[1]]):
             planet_pos = env.scene[name].data.root_pos_w.torch
-            lever = 0.5 * (planet_pos - sun_pos)  # sun center -> pitch point (equal-size gears)
+            lever = lever_ratio * (planet_pos - gear_pos)  # gear center -> pitch point
             f = per_planet[:, i, :]
             torque_z = torque_z + lever[:, 0] * f[:, 1] - lever[:, 1] * f[:, 0]
     return torch.cat([force, torque_z.unsqueeze(-1)], dim=-1)
@@ -55,9 +57,13 @@ def wrist_wrench(
     planet_names: tuple[str, ...] = ("planet_gear_0", "planet_gear_1", "planet_gear_2", "planet_gear_3"),
     force_scale: float = 10.0,
     torque_scale: float = 0.2,
+    lever_ratio: float = 0.5,
 ) -> torch.Tensor:
-    """Scaled contact wrench ``(Fx, Fy, Fz, Tz)``, clipped to ``[-5, 5]``. Shape ``(N, 4)``."""
-    w = _wrench(env, action_name, planet_names)
+    """Scaled contact wrench ``(Fx, Fy, Fz, Tz)``, clipped to ``[-5, 5]``. Shape ``(N, 4)``.
+
+    ``lever_ratio`` places the contact at the pitch point (0.5 for the sun gear, 1.5 for the ring gear).
+    """
+    w = _wrench(env, action_name, planet_names, lever_ratio)
     scale = torch.tensor([force_scale, force_scale, force_scale, torque_scale], device=w.device)
     return (w / scale).clamp(-5.0, 5.0)
 

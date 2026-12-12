@@ -6,7 +6,7 @@
 """Sun gear insertion: learn the end-effector yaw that meshes the sun gear with the four planet gears.
 
 The sun gear is held rigidly by the end effector, modeled as a kinematic body (see
-:class:`~forgis.tasks.gear_rotation.mdp.SunGearInsertionAction`). A scripted, force-limited descent pushes it
+:class:`~forgis.tasks.gear_rotation.mdp.GearInsertionAction`). A scripted, force-limited descent pushes it
 down along the carrier axis; the policy only outputs the yaw rate. It observes the contact wrench (as a wrist
 force/torque sensor would), the insertion depth and how far it has turned. The episode succeeds when the gear
 reaches the carrier plate.
@@ -73,7 +73,7 @@ class SunGearInsertionSceneCfg(BalanceSceneCfg):
 class ActionsCfg:
     """Yaw rate of the end effector (1-D); descent and centering are scripted."""
 
-    gear = mdp.SunGearInsertionActionCfg(
+    gear = mdp.GearInsertionActionCfg(
         asset_name="sun_gear",
         contact_sensor_name="sun_gear_contact",
         target_xy=SUN_INSERTION_XY,

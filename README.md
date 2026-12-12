@@ -5,13 +5,27 @@ An installable downstream Isaac Lab task package with a standard uv `src` layout
 The registered tasks are:
 - `Forgis-Balance-Sun-Gear`
 - `Forgis-Gear-Rotation`: the UR12e cell with the 130 mm planetary gearbox assembled on the plateau
-  (static carrier plate, dynamic sun gear and four planet gears phased to mesh).
+  (static carrier plate, dynamic sun gear, four planet gears and ring gear, all phased to mesh).
 - `Forgis-Sun-Gear-Insertion`: insert the sun gear between the four seated planet gears. The policy controls only
   the end-effector yaw rate (1-D action); a scripted force-limited descent pushes the gear down. It observes the
   contact force/torque (as a wrist F/T sensor would), the insertion depth and its yaw travel. Success is the gear
   reaching the carrier plate. The sun gear is modeled as a kinematic body rigidly held by the end effector, so
   the arm itself is not simulated in this task. Trains with PPO: `uv run isaaclab train --rl_library rsl_rl
   --task Forgis-Sun-Gear-Insertion physics=isaacsim_physx`.
+- `Forgis-Ring-Gear-Insertion`: same scheme for the 57-tooth ring gear, lowered around the four planets with the
+  sun gear already assembled. The ring's tooth pitch is 6.3 deg, so its yaw window is much tighter than the sun's.
+
+## Evaluate a gear insertion policy
+
+`scripts/evaluate_insertion.py` runs one episode per environment with the trained policy and then with a
+zero-action baseline (no yaw, same starting yaws), and prints success rate, time to insert, peak contact force and
+deepest insertion for both. A policy has learned the task only if its success rate clearly beats the baseline's.
+It takes the same arguments as `isaaclab play`:
+
+```bash
+uv run python scripts/evaluate_insertion.py --task Forgis-Ring-Gear-Insertion --num_envs 256 \
+    --checkpoint latest --headless --output ring_eval.json
+```
 
 ## Gearbox CAD assets
 

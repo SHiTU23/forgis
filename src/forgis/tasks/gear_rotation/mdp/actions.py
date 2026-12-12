@@ -3,9 +3,9 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Action term for sun gear insertion: the policy commands only the yaw rate of the end effector.
+"""Action term for gear insertion (sun or ring gear): the policy commands only the yaw rate of the end effector.
 
-The sun gear is a kinematic body that stands in for the end effector of a stiff, position-controlled robot
+The held gear is a kinematic body that stands in for the end effector of a stiff, position-controlled robot
 (the gear is rigidly held, so its pose *is* the tool pose). Every physics step this term:
 
 - keeps the gear upright and centered on the insertion axis (scripted),
@@ -36,13 +36,13 @@ if TYPE_CHECKING:
     from isaaclab.sensors import ContactSensor
 
 
-class SunGearInsertionAction(ActionTerm):
+class GearInsertionAction(ActionTerm):
     """Yaw-rate action with a scripted, force-limited descent of a kinematic gear."""
 
-    cfg: SunGearInsertionActionCfg
+    cfg: GearInsertionActionCfg
     _asset: RigidObject
 
-    def __init__(self, cfg: SunGearInsertionActionCfg, env: ManagerBasedEnv):
+    def __init__(self, cfg: GearInsertionActionCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
         self._sensor: ContactSensor = env.scene[cfg.contact_sensor_name]
         n, dev = env.num_envs, env.device
@@ -151,10 +151,10 @@ class SunGearInsertionAction(ActionTerm):
 
 
 @configclass
-class SunGearInsertionActionCfg(ActionTermCfg):
-    """Configuration of :class:`SunGearInsertionAction`. Heights are the gear's bottom face, per-env frame [m]."""
+class GearInsertionActionCfg(ActionTermCfg):
+    """Configuration of :class:`GearInsertionAction`. Heights are the gear's bottom face, per-env frame [m]."""
 
-    class_type: type[ActionTerm] = SunGearInsertionAction
+    class_type: type[ActionTerm] = GearInsertionAction
 
     contact_sensor_name: str = "sun_gear_contact"
     """Scene name of the contact sensor attached to the gear."""

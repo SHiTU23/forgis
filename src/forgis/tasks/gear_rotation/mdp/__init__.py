@@ -7,7 +7,7 @@
 
 from isaaclab.envs.mdp import *  # noqa: F401, F403
 
-from .actions import SunGearInsertionAction, SunGearInsertionActionCfg
+from .actions import GearInsertionAction, GearInsertionActionCfg
 from .insertion import (
     excess_contact_force,
     gear_inserted,

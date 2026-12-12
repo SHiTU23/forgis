@@ -13,8 +13,11 @@ CAD sources (``<repo>/cad_files``, millimeters, Z-up, each part centered in XY w
 - ``gearbox_130mm_sun_gear.stl``: spur gear, 19 teeth, module 2 (pitch Ø38 mm, tip Ø41 mm),
   Ø22 mm bore, 16 mm thick.
 - ``gearbox_130mm_planet_gear_x4.stl``: a single planet gear (same geometry as the sun gear), instanced 4x.
+- ``gearbox_130mm_ring_gear.stl``: internal ring gear, 57 teeth, module 2 (pitch Ø114 mm, inner tip Ø110 mm),
+  Ø130 mm outside, 16 mm thick. It rests on the carrier plate (``z = 6 mm``) around the planets.
 
-Sun (pitch radius 19 mm) + planet (19 mm) = 38 mm = post radius, so the assembled gearbox meshes.
+Sun (pitch radius 19 mm) + planet (19 mm) = 38 mm = post radius, and ring (57 mm) - planet (19 mm) = 38 mm, so
+the assembled gearbox meshes. (19 + 57) / 4 planets = 19 is an integer, so all four planets can mesh at once.
 
 The STL files are converted on demand into self-contained ``.usda`` files under
 ``forgis/assets/data/gearbox`` (scaled to meters, with UsdPhysics rigid body / collision / mass schemas).
@@ -45,7 +48,7 @@ CAD_DIR = Path(os.environ.get("FORGIS_CAD_DIR", REPO_ROOT / "cad_files"))
 GEARBOX_USD_DIR = FORGIS_ASSETS_DIR / "gearbox"
 """Directory where the generated ``.usda`` files are written (git-ignored, regenerated on demand)."""
 
-CONVERTER_VERSION = "forgis-stl2usda-v2"
+CONVERTER_VERSION = "forgis-stl2usda-v3"
 """Bump to force regeneration of the cached USD files after changing the converter or physics settings."""
 
 # ---------------------------------------------------------------------------
@@ -76,6 +79,17 @@ GEAR_TOOTH_PITCH_DEG: float = 360.0 / GEAR_NUM_TEETH
 GEAR_TOOTH_PHASE_DEG: float = -4.737
 """Angle (from +X) of a tooth's center line in the gear STL at zero yaw (measured from the tip lands)."""
 
+RING_NUM_TEETH: int = 57
+RING_PITCH_RADIUS: float = 0.5 * GEAR_MODULE * RING_NUM_TEETH  # 57 mm
+RING_INNER_TIP_RADIUS: float = 55.0 * MM
+RING_OUTER_RADIUS: float = 65.0 * MM
+RING_THICKNESS: float = 16.0 * MM
+RING_TOOTH_PITCH_DEG: float = 360.0 / RING_NUM_TEETH
+RING_TOOTH_PHASE_DEG: float = 4.7368
+"""Angle (from +X) of an internal tooth's center line in the ring STL at zero yaw (measured from the tip lands)."""
+RING_SEAT_Z: float = CARRIER_PLATE_TOP_Z
+"""The ring rests on the carrier plate (flat out to r = 64 mm)."""
+
 SPAWN_CLEARANCE_Z: float = 0.5 * MM
 """Gears are spawned this far above their seats so they start without interpenetration and settle."""
 
@@ -96,6 +110,7 @@ REST_OFFSET: float = 0.0
 
 GEAR_COLOR: tuple[float, float, float] = (0.85, 0.55, 0.15)
 SUN_GEAR_COLOR: tuple[float, float, float] = (0.80, 0.20, 0.15)
+RING_GEAR_COLOR: tuple[float, float, float] = (0.30, 0.65, 0.35)
 CARRIER_COLOR: tuple[float, float, float] = (0.15, 0.35, 0.65)
 
 # ---------------------------------------------------------------------------
@@ -123,6 +138,20 @@ def meshing_planet_yaw_deg(orbit_angle_deg: float, sun_yaw_deg: float = 0.0) -> 
     pitch = GEAR_TOOTH_PITCH_DEG
     yaw = 2.0 * orbit_angle_deg + 180.0 - 2.0 * GEAR_TOOTH_PHASE_DEG - sun_yaw_deg - 0.5 * pitch
     return yaw % pitch
+
+
+def meshing_ring_yaw_deg(orbit_angle_deg: float, planet_yaw_deg: float) -> float:
+    """Ring yaw (deg, in ``[0, ring_pitch)``) that meshes with a planet at ``orbit_angle_deg`` with ``planet_yaw_deg``.
+
+    At the contact direction ``theta`` (outward from the carrier center) the planet's tooth phase ``p`` and the
+    ring's internal tooth phase ``q`` must put a ring tooth into a planet gap. In tooth fractions:
+    ``p / pitch_planet - q / pitch_ring = 1/2`` (mod 1), where ``p = theta - (phase_planet + planet_yaw)`` and
+    ``q = theta - (phase_ring + ring_yaw)``. Rolling keeps this invariant (both gears turn the same way).
+    """
+    pp, pr = GEAR_TOOTH_PITCH_DEG, RING_TOOTH_PITCH_DEG
+    p = (orbit_angle_deg - GEAR_TOOTH_PHASE_DEG - planet_yaw_deg) % pp
+    q = pr * ((p / pp - 0.5) % 1.0)
+    return (orbit_angle_deg - RING_TOOTH_PHASE_DEG - q) % pr
 
 
 def _carrier_to_env(x: float, y: float, z: float) -> tuple[float, float, float]:
@@ -162,6 +191,22 @@ SUN_INSERTION_XY: tuple[float, float] = (SUN_GEAR_POS[0], SUN_GEAR_POS[1])
 """Insertion axis (carrier center) in the per-environment frame."""
 SUN_ALIGNED_YAW_DEG: float = SUN_GEAR_YAW_DEG
 """A sun yaw at which its teeth mesh with the planets in their assembled poses (periodic in the tooth pitch)."""
+
+# ---------------------------------------------------------------------------
+# Ring gear (assembled pose and insertion heights of its bottom face, per-environment frame)
+# ---------------------------------------------------------------------------
+
+RING_ALIGNED_YAW_DEG: float = CARRIER_YAW_DEG + meshing_ring_yaw_deg(
+    PLANET_ANGLES_DEG[0], meshing_planet_yaw_deg(PLANET_ANGLES_DEG[0])
+)
+"""A ring yaw at which its teeth mesh with all four assembled planets (periodic in the ring tooth pitch)."""
+RING_GEAR_POS: tuple[float, float, float] = _carrier_to_env(0.0, 0.0, RING_SEAT_Z + SPAWN_CLEARANCE_Z)
+"""Assembled ring position (bottom face center, just above its seat on the carrier plate)."""
+RING_INSERTED_Z: float = CARRIER_POS[2] + RING_SEAT_Z
+"""Ring fully inserted: its bottom face rests on the carrier plate."""
+RING_INSERTION_START_Z: float = CARRIER_POS[2] + PLANET_TOP_Z + INSERTION_START_CLEARANCE
+"""Ring start height: hovering just above the planets, centered on the carrier."""
+RING_INSERTION_XY: tuple[float, float] = (RING_GEAR_POS[0], RING_GEAR_POS[1])
 
 # ---------------------------------------------------------------------------
 # STL reading and USDA writing (pure Python)
@@ -300,6 +345,8 @@ class GearboxPart:
     root_name: str
     rigid_body: bool
     color: tuple[float, float, float]
+    sdf_resolution: int = GEAR_SDF_RESOLUTION
+    """SDF grid resolution along the longest axis (dynamic parts with ``"sdf"`` collision only)."""
 
     @property
     def stl_path(self) -> Path:
@@ -313,7 +360,11 @@ class GearboxPart:
 CARRIER_PART = GearboxPart("gearbox_130mm_carrier.stl", "carrier.usda", "Carrier", False, CARRIER_COLOR)
 SUN_GEAR_PART = GearboxPart("gearbox_130mm_sun_gear.stl", "sun_gear.usda", "SunGear", True, SUN_GEAR_COLOR)
 PLANET_GEAR_PART = GearboxPart("gearbox_130mm_planet_gear_x4.stl", "planet_gear.usda", "PlanetGear", True, GEAR_COLOR)
-GEARBOX_PARTS: tuple[GearboxPart, ...] = (CARRIER_PART, SUN_GEAR_PART, PLANET_GEAR_PART)
+# The ring spans 130 mm but its yaw tolerance is ~0.5 mm at the pitch circle, so it gets a finer SDF grid.
+RING_GEAR_PART = GearboxPart(
+    "gearbox_130mm_ring_gear.stl", "ring_gear.usda", "RingGear", True, RING_GEAR_COLOR, sdf_resolution=512
+)
+GEARBOX_PARTS: tuple[GearboxPart, ...] = (CARRIER_PART, SUN_GEAR_PART, PLANET_GEAR_PART, RING_GEAR_PART)
 
 
 def _is_up_to_date(part: GearboxPart) -> bool:
@@ -337,7 +388,7 @@ def convert_part(part: GearboxPart) -> Path:
         density=GEAR_DENSITY if part.rigid_body else None,
         approximation=GEAR_COLLISION_APPROXIMATION if part.rigid_body else CARRIER_COLLISION_APPROXIMATION,
         color=part.color,
-        sdf_resolution=GEAR_SDF_RESOLUTION if part.rigid_body else None,
+        sdf_resolution=part.sdf_resolution if part.rigid_body else None,
     )
     part.usd_path.parent.mkdir(parents=True, exist_ok=True)
     # Write atomically so parallel training processes never read a half-written file.
@@ -376,6 +427,30 @@ def build_carrier_cfg():
     )
 
 
+def _build_gear_cfg(
+    part: GearboxPart,
+    prim_name: str,
+    *,
+    kinematic: bool,
+    contact_sensors: bool,
+    pos: tuple[float, float, float],
+    yaw_deg: float,
+):
+    import isaaclab.sim as sim_utils
+    from isaaclab.assets import RigidObjectCfg
+
+    ensure_gearbox_usd()
+    return RigidObjectCfg(
+        prim_path=f"{{ENV_REGEX_NS}}/{prim_name}",
+        spawn=sim_utils.UsdFileCfg(
+            usd_path=str(part.usd_path),
+            rigid_props=sim_utils.UsdPhysicsRigidBodyCfg(kinematic_enabled=True) if kinematic else None,
+            activate_contact_sensors=contact_sensors,
+        ),
+        init_state=RigidObjectCfg.InitialStateCfg(pos=pos, rot=yaw_to_quat_xyzw(math.radians(yaw_deg))),
+    )
+
+
 def build_sun_gear_cfg(
     *,
     kinematic: bool = False,
@@ -392,18 +467,21 @@ def build_sun_gear_cfg(
         pos: Initial position in the per-environment frame (gear bottom face center).
         yaw_deg: Initial yaw about +Z.
     """
-    import isaaclab.sim as sim_utils
-    from isaaclab.assets import RigidObjectCfg
+    return _build_gear_cfg(
+        SUN_GEAR_PART, "SunGear", kinematic=kinematic, contact_sensors=contact_sensors, pos=pos, yaw_deg=yaw_deg
+    )
 
-    ensure_gearbox_usd()
-    return RigidObjectCfg(
-        prim_path="{ENV_REGEX_NS}/SunGear",
-        spawn=sim_utils.UsdFileCfg(
-            usd_path=str(SUN_GEAR_PART.usd_path),
-            rigid_props=sim_utils.UsdPhysicsRigidBodyCfg(kinematic_enabled=True) if kinematic else None,
-            activate_contact_sensors=contact_sensors,
-        ),
-        init_state=RigidObjectCfg.InitialStateCfg(pos=pos, rot=yaw_to_quat_xyzw(math.radians(yaw_deg))),
+
+def build_ring_gear_cfg(
+    *,
+    kinematic: bool = False,
+    contact_sensors: bool = False,
+    pos: tuple[float, float, float] = RING_GEAR_POS,
+    yaw_deg: float = RING_ALIGNED_YAW_DEG,
+):
+    """Ring gear, centered on the carrier around the planets (same arguments as :func:`build_sun_gear_cfg`)."""
+    return _build_gear_cfg(
+        RING_GEAR_PART, "RingGear", kinematic=kinematic, contact_sensors=contact_sensors, pos=pos, yaw_deg=yaw_deg
     )
 
 

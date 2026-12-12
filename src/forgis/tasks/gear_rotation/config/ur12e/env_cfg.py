@@ -22,6 +22,7 @@ from forgis.assets.gearbox import (
     CARRIER_POS,
     build_carrier_cfg,
     build_planet_gear_cfg,
+    build_ring_gear_cfg,
     build_sun_gear_cfg,
 )
 from forgis.assets.ur12e_cell import UR12E_ARM_JOINT_NAMES
@@ -34,8 +35,9 @@ from ... import mdp
 class GearRotationSceneCfg(BalanceSceneCfg):
     """Forgis cell (ground, light, base plate, plateau, UR12e) plus the assembled gearbox on the plateau.
 
-    The carrier plate is a static collider. The sun gear and the four planet gears are dynamic rigid bodies:
-    the planets sit on the carrier posts and the sun sits in the middle, all phased so their teeth mesh.
+    The carrier plate is a static collider. The sun, the four planets and the ring gear are dynamic rigid bodies:
+    the planets sit on the carrier posts, the sun in the middle and the ring around them on the carrier plate,
+    all phased so their teeth mesh.
     """
 
     carrier: AssetBaseCfg = build_carrier_cfg()
@@ -44,6 +46,7 @@ class GearRotationSceneCfg(BalanceSceneCfg):
     planet_gear_1: RigidObjectCfg = build_planet_gear_cfg(1)
     planet_gear_2: RigidObjectCfg = build_planet_gear_cfg(2)
     planet_gear_3: RigidObjectCfg = build_planet_gear_cfg(3)
+    ring_gear: RigidObjectCfg = build_ring_gear_cfg()
 
 
 @configclass
