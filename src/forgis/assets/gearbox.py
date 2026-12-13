@@ -208,6 +208,20 @@ RING_INSERTION_START_Z: float = CARRIER_POS[2] + PLANET_TOP_Z + INSERTION_START_
 """Ring start height: hovering just above the planets, centered on the carrier."""
 RING_INSERTION_XY: tuple[float, float] = (RING_GEAR_POS[0], RING_GEAR_POS[1])
 
+# Rim grasp: one finger inside the ring (on the tooth tips, r = 55 mm), one outside (r = 65 mm). The tool center
+# point (TCP) is midway between the finger pads, near the top of the ring. The grasp sits at 45 deg, between two
+# planets, so the inner finger clears the planet teeth (planet half-width at r = 53 mm is ~23 deg).
+RING_GRIP_ANGLE_DEG: float = 45.0
+RING_GRIP_RADIUS: float = 60.0 * MM
+RING_GRIP_HEIGHT: float = 12.0 * MM
+"""TCP height above the ring's bottom face (the finger pads cover the top ~8 mm of the 16 mm ring)."""
+RING_GRIP_OFFSET: tuple[float, float, float] = (
+    RING_GRIP_RADIUS * math.cos(math.radians(RING_GRIP_ANGLE_DEG)),
+    RING_GRIP_RADIUS * math.sin(math.radians(RING_GRIP_ANGLE_DEG)),
+    RING_GRIP_HEIGHT,
+)
+"""TCP position in the ring frame (origin at the ring's bottom face center). The TCP axes are the ring axes."""
+
 # ---------------------------------------------------------------------------
 # STL reading and USDA writing (pure Python)
 # ---------------------------------------------------------------------------
@@ -364,7 +378,17 @@ PLANET_GEAR_PART = GearboxPart("gearbox_130mm_planet_gear_x4.stl", "planet_gear.
 RING_GEAR_PART = GearboxPart(
     "gearbox_130mm_ring_gear.stl", "ring_gear.usda", "RingGear", True, RING_GEAR_COLOR, sdf_resolution=512
 )
-GEARBOX_PARTS: tuple[GearboxPart, ...] = (CARRIER_PART, SUN_GEAR_PART, PLANET_GEAR_PART, RING_GEAR_PART)
+# Free-standing carrier (dynamic): needs an SDF collider, fine enough for the 0.25 mm planet-bore/post clearance.
+CARRIER_DYNAMIC_PART = GearboxPart(
+    "gearbox_130mm_carrier.stl", "carrier_dynamic.usda", "Carrier", True, CARRIER_COLOR, sdf_resolution=512
+)
+GEARBOX_PARTS: tuple[GearboxPart, ...] = (
+    CARRIER_PART,
+    CARRIER_DYNAMIC_PART,
+    SUN_GEAR_PART,
+    PLANET_GEAR_PART,
+    RING_GEAR_PART,
+)
 
 
 def _is_up_to_date(part: GearboxPart) -> bool:
@@ -400,12 +424,12 @@ def convert_part(part: GearboxPart) -> Path:
 
 
 def ensure_gearbox_usd(force: bool = False) -> dict[str, str]:
-    """Generate any missing or outdated gearbox USD files; returns ``{root_name: usd_path}``."""
+    """Generate any missing or outdated gearbox USD files; returns ``{usd_file_stem: usd_path}``."""
     paths = {}
     for part in GEARBOX_PARTS:
         if force or not _is_up_to_date(part):
             convert_part(part)
-        paths[part.root_name] = str(part.usd_path)
+        paths[part.usd_path.stem] = str(part.usd_path)
     return paths
 
 
@@ -414,12 +438,28 @@ def ensure_gearbox_usd(force: bool = False) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
-def build_carrier_cfg():
-    """Static carrier (assembly) plate on the plateau."""
+def build_carrier_cfg(*, dynamic: bool = False, contact_sensors: bool = False):
+    """Carrier (assembly) plate on the plateau.
+
+    Args:
+        dynamic: Make it a free rigid body that rests on the table and can be pushed around (a
+            ``RigidObjectCfg``). Otherwise it is a fixed static collider (an ``AssetBaseCfg``).
+        contact_sensors: Enable contact reporting on the (dynamic) carrier.
+    """
     import isaaclab.sim as sim_utils
-    from isaaclab.assets import AssetBaseCfg
+    from isaaclab.assets import AssetBaseCfg, RigidObjectCfg
 
     ensure_gearbox_usd()
+    if dynamic:
+        return RigidObjectCfg(
+            prim_path="{ENV_REGEX_NS}/Carrier",
+            spawn=sim_utils.UsdFileCfg(
+                usd_path=str(CARRIER_DYNAMIC_PART.usd_path), activate_contact_sensors=contact_sensors
+            ),
+            init_state=RigidObjectCfg.InitialStateCfg(
+                pos=CARRIER_POS, rot=yaw_to_quat_xyzw(math.radians(CARRIER_YAW_DEG))
+            ),
+        )
     return AssetBaseCfg(
         prim_path="{ENV_REGEX_NS}/Carrier",
         spawn=sim_utils.UsdFileCfg(usd_path=str(CARRIER_PART.usd_path)),

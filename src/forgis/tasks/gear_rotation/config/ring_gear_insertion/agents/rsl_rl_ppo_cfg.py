@@ -10,20 +10,22 @@ from isaaclab_rl.rsl_rl import RslRlMLPModelCfg, RslRlOnPolicyRunnerCfg, RslRlPp
 
 @configclass
 class RingGearInsertionPPORunnerCfg(RslRlOnPolicyRunnerCfg):
-    num_steps_per_env = 48
-    max_iterations = 500
-    save_interval = 50
+    """PPO for the 6-D rim-grasp ring insertion (harder than the 1-D sun task: larger network, longer training)."""
+
+    num_steps_per_env = 64
+    max_iterations = 3000
+    save_interval = 100
     experiment_name = "forgis_ring_gear_insertion"
     clip_actions = 1.0
     obs_groups = {"actor": ["policy"], "critic": ["critic"]}
     actor = RslRlMLPModelCfg(
-        hidden_dims=[128, 64],
+        hidden_dims=[256, 128, 64],
         activation="elu",
         obs_normalization=True,
-        distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=0.8),
+        distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=0.6),
     )
     critic = RslRlMLPModelCfg(
-        hidden_dims=[128, 64],
+        hidden_dims=[256, 128, 64],
         activation="elu",
         obs_normalization=True,
     )
@@ -31,10 +33,10 @@ class RingGearInsertionPPORunnerCfg(RslRlOnPolicyRunnerCfg):
         value_loss_coef=1.0,
         use_clipped_value_loss=True,
         clip_param=0.2,
-        entropy_coef=0.005,
+        entropy_coef=0.003,
         num_learning_epochs=5,
-        num_mini_batches=4,
-        learning_rate=5.0e-4,
+        num_mini_batches=8,
+        learning_rate=3.0e-4,
         schedule="adaptive",
         gamma=0.99,
         lam=0.95,

@@ -12,14 +12,21 @@ The registered tasks are:
   reaching the carrier plate. The sun gear is modeled as a kinematic body rigidly held by the end effector, so
   the arm itself is not simulated in this task. Trains with PPO: `uv run isaaclab train --rl_library rsl_rl
   --task Forgis-Sun-Gear-Insertion physics=isaacsim_physx`.
-- `Forgis-Ring-Gear-Insertion`: same scheme for the 57-tooth ring gear, lowered around the four planets with the
-  sun gear already assembled. The ring's tooth pitch is 6.3 deg, so its yaw window is much tighter than the sun's.
+- `Forgis-Ring-Gear-Insertion`: insert the 57-tooth ring gear around the four planets (sun already fitted) onto a
+  **free-standing** gearbox. The gripper pinches the ring's wall (one finger inside, one outside), so the tool
+  pivots about a point on the rim. The policy outputs a 6-D tool velocity (x, y, z, rotations) and must learn to
+  tilt, engage one or two planets, turn to match the rest and level out, without shoving the gearbox (the carrier
+  slides and tips when pushed; its start pose is only roughly known). A contact-force limit retreats the tool
+  when pushing too hard. The actor sees only the wrist wrench, its tool pose relative to the start and its last
+  action; the critic also sees the carrier and ring poses. Success is the ring seated in the carrier frame;
+  pushing the gearbox more than 3 cm or tipping it ends the episode.
 
 ## Evaluate a gear insertion policy
 
-`scripts/evaluate_insertion.py` runs one episode per environment with the trained policy and then with a
-zero-action baseline (no yaw, same starting yaws), and prints success rate, time to insert, peak contact force and
-deepest insertion for both. A policy has learned the task only if its success rate clearly beats the baseline's.
+`scripts/evaluate_insertion.py` runs one episode per environment with the trained policy and then with a scripted
+baseline from the same start states (sun task: never turn; ring task: move straight down), and prints success
+rate, every termination reason, time to insert, peak contact force and deepest insertion for both. A policy has
+learned the task only if its success rate clearly beats the baseline's.
 It takes the same arguments as `isaaclab play`:
 
 ```bash

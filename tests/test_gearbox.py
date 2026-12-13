@@ -160,6 +160,24 @@ def test_ring_insertion_heights():
     assert gb.RING_GEAR_POS[2] > gb.RING_INSERTED_Z
 
 
+def test_ring_grip_is_on_the_wall_and_clear_of_the_planets():
+    gx, gy, gz = gb.RING_GRIP_OFFSET
+    r = math.hypot(gx, gy)
+    # TCP between the inner finger (on the tooth tips) and the outer finger (outside the wall).
+    assert gb.RING_INNER_TIP_RADIUS < r < gb.RING_OUTER_RADIUS
+    assert 0.0 < gz < gb.RING_THICKNESS
+    # The inner finger (just inside the tooth tips) stays clear of every planet, even with the ring turned by
+    # a few degrees.
+    finger_r = gb.RING_INNER_TIP_RADIUS - 2.0 * gb.MM
+    for dyaw in (-10.0, 0.0, 10.0):
+        a = math.radians(gb.RING_GRIP_ANGLE_DEG + dyaw)
+        fx, fy = finger_r * math.cos(a), finger_r * math.sin(a)
+        for theta in gb.PLANET_ANGLES_DEG:
+            px = gb.PLANET_ORBIT_RADIUS * math.cos(math.radians(theta))
+            py = gb.PLANET_ORBIT_RADIUS * math.sin(math.radians(theta))
+            assert math.hypot(fx - px, fy - py) > gb.GEAR_TIP_RADIUS + 5.0 * gb.MM
+
+
 def test_quaternion_is_xyzw_unit():
     q = gb.yaw_to_quat_xyzw(math.pi / 2)
     assert math.isclose(sum(c * c for c in q), 1.0)
@@ -184,20 +202,22 @@ def test_cad_files_match_measured_geometry_and_convert(tmp_path, monkeypatch):
 
     monkeypatch.setattr(gb, "GEARBOX_USD_DIR", tmp_path)
     paths = gb.ensure_gearbox_usd()
-    assert set(paths) == {"Carrier", "SunGear", "PlanetGear", "RingGear"}
+    assert set(paths) == {"carrier", "carrier_dynamic", "sun_gear", "planet_gear", "ring_gear"}
     for p in paths.values():
         text = pathlib.Path(p).read_text()
         assert gb.CONVERTER_VERSION in text[:512]
     assert all(gb._is_up_to_date(part) for part in gb.GEARBOX_PARTS)
+    assert "PhysicsRigidBodyAPI" not in pathlib.Path(paths["carrier"]).read_text()[:2048]
+    assert 'physics:approximation = "sdf"' in pathlib.Path(paths["carrier_dynamic"]).read_text()[:4096]
 
     # Parse with OpenUSD when available (it is inside the Isaac Lab environment).
     try:
         from pxr import Usd, UsdPhysics
     except ImportError:
         return
-    for name, p in paths.items():
-        stage = Usd.Stage.Open(p)
+    for part in gb.GEARBOX_PARTS:
+        stage = Usd.Stage.Open(str(part.usd_path))
         root = stage.GetDefaultPrim()
-        assert root.GetName() == name
-        assert root.HasAPI(UsdPhysics.RigidBodyAPI) == (name != "Carrier")
+        assert root.GetName() == part.root_name
+        assert root.HasAPI(UsdPhysics.RigidBodyAPI) == part.rigid_body
         assert root.GetChild("mesh").HasAPI(UsdPhysics.CollisionAPI)
